@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>潜在能力 必要素材計算（プロ野球ライジング）</title>
+<style>
+:root{
+  --bg:#eef2ee; --surface:#ffffff; --surface2:#f4f6f3; --line:#dfe5df;
+  --text:#1f2a24; --muted:#6b7670; --accent:#1f5a40; --accent-soft:#d6e6dc;
+  --track:#dde3dd; --zero:#a7afaa;
+  --r1:#c9a77a; --r2:#a9b4c2; --r3:#d9b84f; --r4:#9aa2e0;
+  color-scheme: light;
+  box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px);
+  padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#141a17; --surface:#1d2420; --surface2:#222a26; --line:#313b35;
+    --text:#e6ece8; --muted:#9aa6a0; --accent:#5fb98c; --accent-soft:#24382d;
+    --track:#323c36; --zero:#5d6862;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#141a17; --surface:#1d2420; --surface2:#222a26; --line:#313b35;
+  --text:#e6ece8; --muted:#9aa6a0; --accent:#5fb98c; --accent-soft:#24382d;
+  --track:#323c36; --zero:#5d6862;
+  color-scheme: dark;
+}
+*,*::before,*::after{box-sizing:inherit}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{
+  margin:0; background:var(--bg); color:var(--text);
+  font-family:"Hiragino Sans","Hiragino Kaku Gothic ProN","Noto Sans JP","Yu Gothic UI","Meiryo",system-ui,sans-serif;
+  line-height:1.6; -webkit-font-smoothing:antialiased;
+}
+.wrap{max-width:640px; margin:0 auto; padding:24px 14px 40px}
+h1{font-size:1.35rem; margin:0 0 4px; letter-spacing:.02em}
+.lead{margin:0 0 20px; color:var(--muted); font-size:.85rem}
+
+.panel{background:var(--surface); border:1px solid var(--line); border-radius:14px; padding:18px 16px}
+.selects{display:flex; align-items:flex-end; gap:14px; flex-wrap:wrap}
+.field label{display:block; font-size:.78rem; color:var(--muted); margin-bottom:4px}
+select{
+  font:inherit; font-size:.95rem; color:var(--text); background:var(--surface2);
+  border:1px solid var(--line); border-radius:8px; padding:6px 30px 6px 10px; min-width:96px;
+}
+select:focus-visible{outline:2px solid var(--accent); outline-offset:2px}
+.arrow{font-size:1.4rem; color:var(--muted); padding-bottom:4px}
+
+.track{position:relative; display:flex; justify-content:space-between; margin:22px 4px 0; height:34px; align-items:center}
+.track .bar{position:absolute; left:15px; right:15px; height:8px; border-radius:4px; background:var(--track); top:13px}
+.track .fill{position:absolute; height:8px; border-radius:4px; background:var(--accent); top:13px; transition:left .2s, width .2s}
+.dot{
+  position:relative; z-index:1; width:30px; height:30px; border-radius:50%;
+  border:2px solid var(--line); background:var(--surface); color:var(--text);
+  font:inherit; font-size:.78rem; font-weight:700; cursor:pointer; padding:0;
+}
+.dot.in{border-color:var(--accent); color:var(--accent)}
+.dot.end{background:var(--accent); border-color:var(--accent); color:#fff}
+.dot:focus-visible{outline:2px solid var(--accent); outline-offset:3px}
+@media (max-width:440px){
+  .track{margin-left:0; margin-right:0}
+  .track .bar{left:12px; right:12px}
+  .dot{width:24px; height:24px; font-size:.7rem}
+  .track .bar,.track .fill{top:13px}
+}
+.hint{font-size:.75rem; color:var(--muted); margin:14px 0 0}
+
+.ranks{display:grid; grid-template-columns:repeat(4,1fr); gap:10px; margin-top:16px}
+@media (max-width:560px){ .ranks{grid-template-columns:repeat(2,1fr)} }
+.rank{background:var(--surface2); border:1px solid var(--line); border-radius:12px; padding:12px; border-top:4px solid var(--c)}
+.rank .name{font-size:.82rem; color:var(--muted)}
+.rank .name b{color:var(--c)}
+.rank .num{font-size:1.9rem; font-weight:800; line-height:1.2; margin:4px 0 8px; font-variant-numeric:tabular-nums}
+.rank .num.zero{color:var(--zero)}
+.rank .meter{height:6px; border-radius:3px; background:var(--track); overflow:hidden}
+.rank .meter i{display:block; height:100%; background:var(--c); width:0; transition:width .2s}
+.rank .of{font-size:.68rem; color:var(--muted); margin-top:6px}
+
+.total{margin-top:16px; background:var(--accent-soft); border-radius:12px; padding:16px}
+.total .row{display:flex; justify-content:space-between; align-items:baseline}
+.total .lbl{font-size:.85rem}
+.total .val{font-size:1.6rem; font-weight:800; font-variant-numeric:tabular-nums}
+.total .note{font-size:.72rem; color:var(--muted); margin:8px 0 0}
+
+h2{font-size:.95rem; margin:28px 0 8px}
+.tbl{background:var(--surface); border:1px solid var(--line); border-radius:12px; overflow-x:auto}
+table{width:100%; border-collapse:collapse; font-size:.82rem; min-width:420px}
+th,td{padding:10px 12px; border-bottom:1px solid var(--line); text-align:right; font-variant-numeric:tabular-nums}
+th:first-child,td:first-child{text-align:left}
+thead th{font-weight:600; color:var(--muted); font-size:.76rem}
+thead th b{font-weight:600}
+tbody td{color:var(--muted)}
+tbody tr.on td{color:var(--text); font-weight:700; background:color-mix(in srgb,var(--accent-soft) 55%,transparent)}
+tfoot td{font-weight:800; border-bottom:0}
+.src{font-size:.72rem; color:var(--muted); margin-top:12px}
+@media (prefers-reduced-motion: reduce){ *{transition:none!important} }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>潜在能力 必要素材計算</h1>
+  <p class="lead">プロ野球ライジング｜現在のLvと目標のLvを選ぶと、ランク別の必要数を合計します。</p>
+
+  <section class="panel">
+    <div class="selects">
+      <div class="field">
+        <label for="from">現在のLv</label>
+        <select id="from"></select>
+      </div>
+      <span class="arrow" aria-hidden="true">⇒</span>
+      <div class="field">
+        <label for="to">目標のLv</label>
+        <select id="to"></select>
+      </div>
+    </div>
+    <div class="track" id="track" role="group" aria-label="Lvの範囲">
+      <div class="bar"></div><div class="fill" id="fill"></div>
+    </div>
+    <p class="hint">丸をタップしても範囲を変えられます（範囲の外側を押すと端が伸び、内側を押すと近い方の端が動きます）。</p>
+  </section>
+
+  <div class="ranks" id="ranks"></div>
+
+  <div class="total">
+    <div class="row"><span class="lbl">全ランク計</span><span class="val" id="grand">0</span></div>
+    <p class="note">ランクごとに別の素材の場合、この合計は参考値です。</p>
+  </div>
+
+  <h2>段階ごとの内訳</h2>
+  <div class="tbl">
+    <table>
+      <thead><tr id="thead"></tr></thead>
+      <tbody id="tbody"></tbody>
+      <tfoot><tr id="tfoot"></tr></tfoot>
+    </table>
+  </div>
+  <p class="src">数値は「ライジング_潜在能力必要素材一覧表.xlsx」の Lv1⇒2〜Lv7⇒8 の各段階の値と、潜在能力強化メモの Lv8⇒9〜Lv11⇒12（★3・★4）の値を足し上げて計算しています。</p>
+</div>
+
+<script>
+const RANKS = [
+  {name:"下級", star:"★1", color:"var(--r1)"},
+  {name:"中級", star:"★2", color:"var(--r2)"},
+  {name:"上級", star:"★3", color:"var(--r3)"},
+  {name:"高級", star:"★4", color:"var(--r4)"}
+];
+// STEPS[i] = Lv(i+1)⇒Lv(i+2) の必要数 [★1, ★2, ★3, ★4]（null は不要）
+const STEPS = [
+  [500,  null, null, null],
+  [1000, 1000, null, null],
+  [1500, 1500, null, null],
+  [null, 2000, 2000, null],
+  [null, null, 2500, null],
+  [null, null, 3000, 3000],
+  [null, null, 3500, 3500],
+  // 以下、潜在能力強化メモ（星3・4 各アイテム数）より追加
+  [null, null, 4200, 4200],
+  [null, null, 5000, 5000],
+  [null, null, 6000, 6000],
+  [null, null, 7200, 7200]
+];
+const MAX = STEPS.length + 1;
+const fmt = n => n.toLocaleString("ja-JP");
+const FULL = RANKS.map((_, r) => STEPS.reduce((s, st) => s + (st[r] || 0), 0));
+
+let from = 1, to = 1;
+
+const $ = id => document.getElementById(id);
+const selFrom = $("from"), selTo = $("to"), track = $("track");
+
+for (let lv = 1; lv <= MAX; lv++) {
+  selFrom.add(new Option("Lv" + lv, lv));
+  selTo.add(new Option("Lv" + lv, lv));
+  const b = document.createElement("button");
+  b.type = "button"; b.className = "dot"; b.textContent = lv; b.dataset.lv = lv;
+  b.setAttribute("aria-label", "Lv" + lv);
+  track.appendChild(b);
+}
+
+$("ranks").innerHTML = RANKS.map((r, i) => `
+  <div class="rank" style="--c:${r.color}">
+    <div class="name"><b>${r.star}</b> ${r.name}</div>
+    <div class="num" id="n${i}">0</div>
+    <div class="meter"><i id="m${i}"></i></div>
+    <div class="of">Lv1⇒${MAX}（${fmt(FULL[i])}）のうち</div>
+  </div>`).join("");
+
+$("thead").innerHTML = "<th>段階</th>" + RANKS.map(r => `<th><b style="color:${r.color}">${r.star}</b> ${r.name}</th>`).join("");
+$("tbody").innerHTML = STEPS.map((st, i) =>
+  `<tr id="row${i}"><td>Lv${i + 1}⇒${i + 2}</td>` +
+  st.map(v => `<td>${v == null ? "–" : fmt(v)}</td>`).join("") + "</tr>").join("");
+
+function render() {
+  selFrom.value = from; selTo.value = to;
+  const sums = RANKS.map((_, r) => {
+    let s = 0;
+    for (let i = from - 1; i < to - 1; i++) s += STEPS[i][r] || 0;
+    return s;
+  });
+  sums.forEach((s, i) => {
+    const n = $("n" + i);
+    n.textContent = fmt(s);
+    n.classList.toggle("zero", s === 0);
+    $("m" + i).style.width = (FULL[i] ? s / FULL[i] * 100 : 0) + "%";
+  });
+  $("grand").textContent = fmt(sums.reduce((a, b) => a + b, 0));
+  STEPS.forEach((_, i) => $("row" + i).classList.toggle("on", i >= from - 1 && i < to - 1));
+  $("tfoot").innerHTML = `<td>Lv${from}⇒${to} 合計</td>` + sums.map(s => `<td>${fmt(s)}</td>`).join("");
+
+  track.querySelectorAll(".dot").forEach(d => {
+    const lv = +d.dataset.lv;
+    d.classList.toggle("in", lv >= from && lv <= to);
+    d.classList.toggle("end", lv === from || lv === to);
+  });
+  const dots = track.querySelectorAll(".dot");
+  const a = dots[from - 1], b = dots[to - 1];
+  const left = a.offsetLeft + a.offsetWidth / 2;
+  const right = b.offsetLeft + b.offsetWidth / 2;
+  const fill = $("fill");
+  fill.style.left = left + "px";
+  fill.style.width = Math.max(0, right - left) + "px";
+}
+
+selFrom.addEventListener("change", () => {
+  from = +selFrom.value;
+  if (to < from) to = from;
+  render();
+});
+selTo.addEventListener("change", () => {
+  to = +selTo.value;
+  if (from > to) from = to;
+  render();
+});
+track.addEventListener("click", e => {
+  const d = e.target.closest(".dot");
+  if (!d) return;
+  const lv = +d.dataset.lv;
+  if (lv < from) from = lv;
+  else if (lv > to) to = lv;
+  else if (lv - from < to - lv) from = lv;
+  else to = lv;
+  render();
+});
+window.addEventListener("resize", render);
+render();
+</script>
+</body>
+</html>
